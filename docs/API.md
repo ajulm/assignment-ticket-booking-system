@@ -39,6 +39,12 @@ The list can be about one second old. Reserving always checks the current state.
 
 Each tier may appear once, with a quantity from 1 to 10. The order is all or nothing.
 
+To choose specific tickets, add their IDs from `GET /api/tickets`. The server picks the rest of the quantity. This asks for ticket 3 and any second VIP ticket:
+
+```json
+{ "items": [{ "tier": "vip", "quantity": 2, "ticketIds": [3] }] }
+```
+
 ```json
 {
   "booking": {
@@ -58,7 +64,8 @@ Each tier may appear once, with a quantity from 1 to 10. The order is all or not
 | 200 | This key was already used for the same order. Returns that booking in its current status |
 | 400 | Invalid request |
 | 409 `sold_out` | Not enough tickets. Nothing was saved, so the key can be used again |
-| 422 `idempotency_key_reused` | This key was already used for a different order |
+| 409 `ticket_taken` | A chosen ticket is no longer free. `message` names it. Nothing was saved, so the key can be used again |
+| 422 `idempotency_key_reused` | This key was already used for a different order, including different `ticketIds` |
 
 **Idempotency-Key:** create one per order and send the same one when retrying after a network error. After a declined, cancelled or expired booking, use a new key.
 
@@ -97,7 +104,7 @@ Returns 200 with the booking. `expiresInSeconds` is included only while it is `p
 | --- | --- |
 | 400 | `invalid_request` |
 | 404 | `not_found` |
-| 409 | `sold_out` |
+| 409 | `sold_out`, `ticket_taken` |
 | 413 | `too_large` |
 | 422 | `idempotency_key_reused` |
 | 500 | `internal_error` |

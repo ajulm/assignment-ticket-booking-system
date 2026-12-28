@@ -87,7 +87,7 @@ docker compose -f infra/docker-compose.yml logs -f api worker
 | --- | --- |
 | `request method=POST path=... status=201 ms=12` | One per request. 5xx is logged as `ERROR`. Successful `/api/health` and `/api/tickets` requests are left out, because they are constant |
 | `booking reserved`, `paying`, `confirmed`, `declined`, `cancelled`, `expired` | One per status change, written after it was saved. Search for a booking ID to see its history |
-| `sold out tier=vip` | An order was refused |
+| `sold out tier=vip`, `tickets taken tier=vip` | An order was refused |
 | `refunding any charge` | The worker carried out a refund |
 
 User IDs, idempotency keys and request bodies are never logged.

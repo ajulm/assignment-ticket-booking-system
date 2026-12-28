@@ -18,6 +18,7 @@ erDiagram
     text user_id "unique with idempotency_key"
     text idempotency_key
     jsonb items "quantity per tier"
+    jsonb picks "chosen ticket IDs per tier"
     integer total_cents
     text status
     timestamptz expires_at
