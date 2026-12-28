@@ -2,14 +2,17 @@ import { useEffect, useState } from 'react'
 import { userId, type Choice } from './api'
 import { BookingPanel } from './BookingPanel'
 import { formatCents } from './format'
+import { Purchases } from './Purchases'
 import { TierCard } from './TierCard'
 import { useBooking } from './useBooking'
+import { usePurchases } from './usePurchases'
 import { useTickets } from './useTickets'
 
 export function App() {
   const { tiers, failed, refresh } = useTickets()
   const current = useBooking()
   const { order, booking, loading, action, notice, setNotice } = current
+  const purchases = usePurchases(booking)
   const [chosen, setChosen] = useState<Choice | undefined>(order?.choice)
 
   // While the result of an order is unknown, show exactly what was ordered.
@@ -117,6 +120,8 @@ export function App() {
           )}
         </div>
       )}
+
+      <Purchases purchases={purchases} tiers={tiers ?? []} />
     </main>
   )
 }

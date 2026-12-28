@@ -93,6 +93,27 @@ test('declined payment releases the tickets', async ({ page, request }) => {
   await expect(ticketButtons(page, 'General Admission').first()).toBeEnabled()
 })
 
+test('bought tickets are listed, also after a reload', async ({ page }) => {
+  const yours = page.getByRole('region', { name: 'Your tickets' })
+  await reserve(page, 'FR-020')
+  await button(page, 'Simulate declined payment').click()
+  await expect(heading(page, 'Payment failed')).toBeVisible()
+  await expect(yours).toHaveCount(0)
+  await button(page, 'Choose again').click()
+
+  for (const label of ['FR-021', 'GA-140']) {
+    await button(page, label).click()
+    await button(page, 'Reserve').click()
+    await button(page, /^Pay/).click()
+    await expect(heading(page, 'Booking confirmed')).toBeVisible()
+    await page.reload() // must not list the booking twice
+    await button(page, 'Book more').click()
+  }
+  await expect(yours.getByRole('listitem')).toHaveText(['FR-021', 'GA-140'])
+  await page.reload()
+  await expect(yours.getByRole('listitem')).toHaveText(['FR-021', 'GA-140'])
+})
+
 test('cancel releases the tickets', async ({ page, request }) => {
   const before = await available(request, 'ga')
   await reserve(page, 'GA-102')

@@ -148,6 +148,34 @@ button:disabled {
   margin: 0;
 }
 
+.purchases {
+  margin-top: 1rem;
+}
+
+.purchase {
+  display: grid;
+  grid-template-columns: 10rem 1fr auto;
+  gap: 0.5rem;
+  align-items: baseline;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.purchase .tickets {
+  margin: 0;
+}
+
+@media (max-width: 30rem) {
+  .purchase {
+    grid-template-columns: 1fr auto;
+  }
+
+  .purchase .tickets {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}
+
 .panel.confirmed {
   border-color: var(--good);
 }

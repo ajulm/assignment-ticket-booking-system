@@ -164,8 +164,9 @@ One page without a router: the booking status decides what is shown. The browser
 | `api.ts` | Requests, and telling a refused request from an unknown result |
 | `useTickets.ts` | Refreshes the ticket list every 5 seconds while the tab is visible |
 | `useBooking.ts` | Reserve, pay, cancel, countdown and recovery |
+| `usePurchases.ts` | Lists the buyer's paid bookings under "Your tickets" |
 
-Each tab keeps a random user ID and its current order or booking in `sessionStorage`.
+Each tab keeps a random user ID and its current order or booking in `sessionStorage`, and the list of paid bookings too. With real users, that list should come from a `GET /api/bookings` endpoint, so it follows the user to other devices.
 
 **Recovery.** The order and its idempotency key are saved *before* the request is sent:
 
