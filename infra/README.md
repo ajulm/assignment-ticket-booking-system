@@ -66,6 +66,17 @@ go run ./loadtest
 
 Both use a separate database, `tickets_test`, which is dropped and created again on each run. Do not run them at the same time.
 
+Browser tests, which take about a minute:
+
+```sh
+cd frontend
+npm install
+npx playwright install chromium   # once
+npm run test:e2e
+```
+
+They create the database `tickets_e2e` again on each run and start their own API (port 3002) and Vite server (port 5174), so your own bookings are not touched.
+
 ## Logs
 
 ```sh
