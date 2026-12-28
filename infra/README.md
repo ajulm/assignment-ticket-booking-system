@@ -1,0 +1,89 @@
+# Running the project
+
+Everything here is for local use. [docker-compose.yml](docker-compose.yml) defines these services:
+
+| Service | Address | Purpose |
+| --- | --- | --- |
+| `db` | `localhost:5432` | Postgres 17 |
+| `migrate` | | Applies database migrations, then exits |
+| `api` | `localhost:3001` | HTTP API |
+| `worker` | | Delivers refunds, settles interrupted payments |
+
+Run all commands from the repository root. First, create your local settings:
+
+```sh
+cp backend/.env.example backend/.env
+```
+
+## Everything in Docker
+
+Needs only Docker.
+
+```sh
+docker compose -f infra/docker-compose.yml up -d --build
+curl http://localhost:3001/api/tickets
+```
+
+The first build takes a few minutes. The API is ready when `docker compose -f infra/docker-compose.yml ps` shows it as healthy.
+
+## Local development
+
+Needs Docker and Go 1.27 or newer. Only Postgres runs in Docker:
+
+```sh
+docker compose -f infra/docker-compose.yml up -d --wait db
+cd backend
+go run ./cmd/migrate
+go run ./cmd/api       # terminal 1
+go run ./cmd/worker    # terminal 2
+```
+
+If the `api` container is running, stop it first, since both use port 3001:
+
+```sh
+docker compose -f infra/docker-compose.yml stop api worker
+```
+
+## Tests
+
+With `db` running:
+
+```sh
+cd backend
+go test -race ./...
+go run ./loadtest
+```
+
+Both use a separate database, `tickets_test`, which is dropped and created again on each run. Do not run them at the same time.
+
+## Settings
+
+Set in `backend/.env`. Variables that are already set in the environment win over the file.
+
+| Variable | Used by | Default |
+| --- | --- | --- |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Postgres container, when its volume is first created | |
+| `DATABASE_URL` | `api`, `worker`, `migrate`, tests | none, required |
+| `PORT` | `api` | `3001` |
+| `DB_MAX_OPEN_CONNS` | `api` | `20` |
+| `TEST_DATABASE_URL` | Tests, load test | |
+
+In Docker, `DATABASE_URL` comes from `docker-compose.yml`, because services reach each other by name there. If you change the Postgres password, change it in both places.
+
+## Stop and reset
+
+```sh
+# Stop, keeping the data
+docker compose -f infra/docker-compose.yml down
+
+# Stop and delete all bookings and tickets
+docker compose -f infra/docker-compose.yml down -v
+```
+
+## Troubleshooting
+
+| Problem | Cause |
+| --- | --- |
+| `port is already allocated` | Another program uses 5432 or 3001. Stop it and try again |
+| `DATABASE_URL is not set` | `backend/.env` is missing, or the command was not run from `backend/` |
+| `relation "tiers" does not exist` | The migrations have not run: `go run ./cmd/migrate` |

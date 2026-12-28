@@ -1,0 +1,59 @@
+name: assignment-ticket-booking
+
+# Inside Docker, services reach each other by name instead of localhost.
+x-backend: &backend
+  build: ../backend
+  image: assignment-ticket-booking-backend
+  environment:
+    DATABASE_URL: postgres://tickets:tickets@db:5432/tickets?sslmode=disable
+
+services:
+  db:
+    image: postgres:17-alpine
+    # Provides POSTGRES_USER, POSTGRES_PASSWORD and POSTGRES_DB.
+    env_file: ../backend/.env
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      # Check over TCP: the temporary server used during first-time init only
+      # listens on the Unix socket and would report healthy too early.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  # Applies the migrations, then exits.
+  migrate:
+    <<: *backend
+    command: ["migrate"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *backend
+    command: ["api"]
+    ports:
+      - "127.0.0.1:3001:3001"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    # Lets running payments finish; the API itself waits for up to 20 seconds.
+    stop_grace_period: 25s
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3001/api/health"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  worker:
+    <<: *backend
+    command: ["worker"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  db-data:
