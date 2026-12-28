@@ -2,7 +2,7 @@
 
 **Status:** done.
 
-**Changed later:** buyers can click specific tickets, and a booking covers one tier. See [ADR 0011](../adr/0011-choose-tickets-or-quantity.md) and [Decisions](../Decisions.md).
+**Changed later:** buyers click specific tickets instead of choosing a quantity. See [ADR 0011](../adr/0011-choose-tickets-or-quantity.md).
 
 ## Goal
 

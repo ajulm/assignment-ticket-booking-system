@@ -121,7 +121,6 @@ Why it is built this way: [ADR 0004](docs/adr/0004-ticket-state-machine.md).
 | --- | --- |
 | Postgres decides every booking, one row per ticket | It carries all booking load |
 | Buyers click the tickets they want | A clicked ticket can be taken before Reserve |
-| The UI allows one tier per booking | Buying two tiers takes two bookings |
 | Reserve and pay are separate | Unpaid tickets are off sale for up to a minute |
 | Ticket list cached in memory for one second, no Redis | The list can be a second old; reserving never uses it |
 | Refunds go through a transactional outbox | A worker to run |
