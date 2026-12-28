@@ -57,5 +57,17 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  # Serves the UI and forwards /api to the API.
+  frontend:
+    build:
+      context: ..
+      dockerfile: infra/frontend.Dockerfile
+    image: assignment-ticket-booking-frontend
+    ports:
+      - "127.0.0.1:3000:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
 volumes:
   db-data:

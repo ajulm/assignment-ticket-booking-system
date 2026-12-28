@@ -6,6 +6,7 @@ Everything here is for local use. [docker-compose.yml](docker-compose.yml) defin
 | --- | --- | --- |
 | `db` | `localhost:5432` | Postgres 17 |
 | `migrate` | | Applies database migrations, then exits |
+| `frontend` | `localhost:3000` | nginx: serves the UI, forwards `/api` to `api` |
 | `api` | `localhost:3001` | HTTP API |
 | `worker` | | Delivers refunds, settles interrupted payments |
 
@@ -20,15 +21,16 @@ cp backend/.env.example backend/.env
 Needs only Docker.
 
 ```sh
-docker compose -f infra/docker-compose.yml up -d --build
-curl http://localhost:3001/api/tickets
+docker compose -f infra/docker-compose.yml up -d --build --wait
 ```
 
-The first build takes a few minutes. The API is ready when `docker compose -f infra/docker-compose.yml ps` shows it as healthy.
+Then open <http://localhost:3000>.
+
+The first build takes a few minutes.
 
 ## Local development
 
-Needs Docker and Go 1.27 or newer. Only Postgres runs in Docker:
+Needs Docker, Go 1.27 or newer and Node 26. Only Postgres runs in Docker:
 
 ```sh
 docker compose -f infra/docker-compose.yml up -d --wait db
@@ -36,6 +38,14 @@ cd backend
 go run ./cmd/migrate
 go run ./cmd/api       # terminal 1
 go run ./cmd/worker    # terminal 2
+```
+
+The frontend, with live reload on <http://localhost:5173>:
+
+```sh
+cd frontend
+npm install
+npm run dev            # terminal 3
 ```
 
 If the `api` container is running, stop it first, since both use port 3001:
@@ -99,6 +109,6 @@ docker compose -f infra/docker-compose.yml down -v
 
 | Problem | Cause |
 | --- | --- |
-| `port is already allocated` | Another program uses 5432 or 3001. Stop it and try again |
+| `port is already allocated` | Another program uses 3000, 3001 or 5432. Stop it and try again |
 | `DATABASE_URL is not set` | `backend/.env` is missing, or the command was not run from `backend/` |
 | `relation "tiers" does not exist` | The migrations have not run: `go run ./cmd/migrate` |
