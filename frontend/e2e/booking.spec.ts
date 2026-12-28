@@ -57,30 +57,52 @@ test('click tickets to choose them', async ({ page }) => {
   await button(page, 'Cancel').click()
 })
 
-test('only one tier per booking', async ({ page }) => {
+test('book several tiers at once', async ({ page }) => {
   await page.goto('/')
-  await button(page, 'GA-120').click()
-  await choose(page, 'VIP', 2)
-  await expect(button(page, 'GA-120')).toHaveAttribute('aria-pressed', 'false')
-  await expect(page.getByText('2 × VIP · Total $200.00')).toBeVisible()
+  for (const label of ['VIP-010', 'GA-150', 'VIP-011']) await button(page, label).click()
+  await expect(page.getByText('2 × VIP, 1 × General Admission · Total $210.00')).toBeVisible()
+  await button(page, 'Reserve').click()
+  await button(page, 'Pay $210.00').click()
+
+  await expect(heading(page, 'Booking confirmed')).toBeVisible()
+  const tickets = page.getByRole('list', { name: 'Your tickets' }).getByRole('listitem')
+  await expect(tickets).toHaveText(['VIP-010', 'VIP-011', 'GA-150'])
 })
+
+async function takeGA(request: APIRequestContext, label: string) {
+  const { tiers } = await (await request.get('/api/tickets')).json()
+  const ga = tiers.find((t: { id: string }) => t.id === 'ga')
+  const ticket = ga.tickets.find((t: { label: string }) => t.label === label)
+  const response = await request.post('/api/bookings', {
+    headers: { 'X-User-Id': 'faster', 'Idempotency-Key': label },
+    data: { items: [{ tier: 'ga', quantity: 1, ticketIds: [ticket.id] }] },
+  })
+  expect(response.status()).toBe(201)
+}
 
 test('chosen ticket is taken by someone else', async ({ page, request }) => {
   await page.goto('/')
   await button(page, 'GA-130').click()
-  const { tiers } = await (await request.get('/api/tickets')).json()
-  const ga = tiers.find((t: { id: string }) => t.id === 'ga')
-  const ticket = ga.tickets.find((t: { label: string }) => t.label === 'GA-130')
-  const response = await request.post('/api/bookings', {
-    headers: { 'X-User-Id': 'faster', 'Idempotency-Key': 'k' },
-    data: { items: [{ tier: 'ga', quantity: 1, ticketIds: [ticket.id] }] },
-  })
-  expect(response.status()).toBe(201)
+  await takeGA(request, 'GA-130')
 
   await button(page, 'Reserve').click()
   await expect(page.getByText('Just taken by someone else: GA-130')).toBeVisible()
   await expect(button(page, 'GA-130')).toHaveCount(0)
   await expect(page.getByText('Total $0.00')).toBeVisible()
+})
+
+test('a taken ticket refuses the whole order but keeps the other tier selected', async ({ page, request }) => {
+  const before = await available(request, 'vip')
+  await page.goto('/')
+  await button(page, 'VIP-012').click()
+  await button(page, 'GA-160').click()
+  await takeGA(request, 'GA-160')
+  await button(page, 'Reserve').click()
+  await expect(page.getByText('Just taken by someone else: GA-160')).toBeVisible()
+  await expect(button(page, 'GA-160')).toHaveCount(0)
+  await expect(button(page, 'VIP-012')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByText('1 × VIP · Total $100.00')).toBeVisible()
+  expect(await available(request, 'vip')).toBe(before)
 })
 
 test('declined payment releases the tickets', async ({ page, request }) => {

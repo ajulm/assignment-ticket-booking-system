@@ -1,4 +1,4 @@
-import { type Choice, type Ticket, type Tier } from './api'
+import { type Ticket, type Tier } from './api'
 import { formatCents } from './format'
 
 // The API allows at most 10 tickets per tier in one order.
@@ -6,23 +6,21 @@ const MAX_PER_TIER = 10
 
 type Props = {
   tier: Tier
-  /** Left out if the buyer has chosen nothing in this tier. */
-  choice?: Choice
+  /** The tickets the buyer has chosen in this tier. */
+  selected: Ticket[]
   locked: boolean
   /** Left out while there is a booking. Then the tickets are only listed. */
-  onChange?: (choice: Choice) => void
+  onChange?: (selected: Ticket[]) => void
 }
 
-export function TierCard({ tier, choice, locked, onChange }: Props) {
-  const selected = choice?.tickets ?? []
+export function TierCard({ tier, selected, locked, onChange }: Props) {
   const isSelected = (ticket: Ticket) => selected.some((other) => other.id === ticket.id)
   const toggle = (ticket: Ticket) =>
-    onChange?.({
-      tier: tier.id,
-      tickets: isSelected(ticket)
+    onChange?.(
+      isSelected(ticket)
         ? selected.filter((other) => other.id !== ticket.id)
         : [...selected, ticket],
-    })
+    )
 
   return (
     <section className={selected.length > 0 && onChange ? 'card selected' : 'card'} aria-label={tier.name}>
