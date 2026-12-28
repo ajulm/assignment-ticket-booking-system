@@ -27,5 +27,5 @@ The order was chosen so that a complete submission exists after phase 2. Phase 3
 | Simulated payment | Phase 1 | Done |
 | Comments in the code on concurrency | Phase 1, `ticket/store.go` | Done |
 | UI to view tickets and book | Phase 2 | **Open** |
-| Trade-offs, 99.99%, scale and p95 discussed | [Project README](../../README.md) | Done |
+| Trade-offs, 99.99%, scale and p95 discussed | [Project README](../../README.md), [Scaling](../Scaling.md), [Decisions](../Decisions.md) | Done |
 | Tests (optional) | Phases 1 and 3 | Backend done |

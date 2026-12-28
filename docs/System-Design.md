@@ -1,6 +1,6 @@
 # System Design
 
-How the backend works today. The production design for global users, 99.99% availability and 50,000 concurrent users is in the [project README](../README.md#availability-scale-and-performance).
+How the backend works today. The production design for global users, 99.99% availability and 50,000 concurrent users is in the [scaling page](Scaling.md).
 
 See also: [ERD](ERD.md) · [API](API.md) · [ADRs](adr/README.md)
 
