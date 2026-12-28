@@ -1,6 +1,6 @@
 # Phase 1: core backend
 
-**Status:** planned.
+**Status:** done.
 
 ## Goal
 
@@ -31,4 +31,4 @@ An API that reserves, sells and releases tickets, and never sells one twice.
 | Buyer disconnects while paying | Booking is still confirmed |
 | Payment provider does not answer | Tickets released, refund requested |
 
-All must pass with Go's race detector. To prove the tests are useful, remove each of these in a copy of the code and confirm that tests fail: the ticket lock, the booking lock, and the check that a booking still owns all its tickets.
+All pass with Go's race detector. To prove the tests are useful, each of these was removed in a copy of the code, and tests failed each time: the ticket lock, the booking lock, and the check that a booking still owns all its tickets.

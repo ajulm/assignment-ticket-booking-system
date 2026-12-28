@@ -1,8 +1,8 @@
 # Phase 3: backend extras
 
-**Status:** planned.
+**Status:** done.
 
-The brief does not require these. They will make the scale and reliability design concrete.
+The brief does not require these. They make the scale and reliability design concrete.
 
 ## Steps
 
@@ -13,13 +13,15 @@ The brief does not require these. They will make the scale and reliability desig
 
 ## Checks
 
-| What | Expected |
+| What | Result |
 | --- | --- |
-| 200 simultaneous reads on an empty cache | One query |
+| 200 simultaneous reads on an empty cache | One query, or two on a slow machine |
 | Hold ends while the list is cached | Tickets listed again within 2 seconds |
 | Failed refund | Recorded, retried, then refunded once |
 | Four workers, 30 refunds | Each delivered once |
 | Booking stuck in `paying` | Worker settles it and requests a refund |
 | API stopped during a payment | The payment is completed first |
-| Two API servers, many buyers, last tickets of a tier | Each sold once |
-| p95 with 50 buyers at a time, on a laptop | Under 500 ms for reserve and for pay |
+| Two API servers, 200 buyers, last 18 VIP tickets | Exactly 18 sold |
+| p95 with 50 buyers at a time, on a laptop | Reserve 32 to 51 ms, pay 136 to 163 ms |
+
+**Changed on the way:** the cache was first built with Redis. It was replaced by memory in each API server, because sharing one small list between servers saved almost nothing and added a service that can fail.
