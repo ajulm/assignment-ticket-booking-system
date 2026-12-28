@@ -2,7 +2,9 @@ name: assignment-ticket-booking
 
 # Inside Docker, services reach each other by name instead of localhost.
 x-backend: &backend
-  build: ../backend
+  build:
+    context: ..
+    dockerfile: infra/backend.Dockerfile
   image: assignment-ticket-booking-backend
   environment:
     DATABASE_URL: postgres://tickets:tickets@db:5432/tickets?sslmode=disable
