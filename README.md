@@ -5,7 +5,7 @@ A concert ticket booking app. Buyers reserve tickets, have one minute to pay, an
 - **Backend:** Go and Postgres. The brief allows Node.js or Go. Go fits many buyers acting at once, and its race detector checks the tests ([ADR 0002](docs/adr/0002-go-with-standard-library-http.md))
 - **Frontend:** React + TypeScript
 
-Full brief: [docs/assignment-brief.pdf](docs/assignment-brief.pdf) · More detail: [docs/](docs/README.md)
+More detail: [docs/](docs/README.md)
 
 **Contents:** [Run](#run) · [API](#api) · [Preventing double-booking](#preventing-double-booking) · [State machines](#state-machines) · [Decisions and trade-offs](#decisions-and-trade-offs) · [Availability, scale and performance](#availability-scale-and-performance) · [Known limits](#known-limits)
 

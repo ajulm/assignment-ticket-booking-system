@@ -11,7 +11,6 @@ Design documents for the ticket booking system. The [project README](../README.m
 | [ADRs](adr/README.md) | Why each main decision was made, and what was rejected |
 | [Plans](plans/README.md) | Build phases, their status and how each was checked |
 | [Running the project](../infra/README.md) | Docker, local development, tests, settings |
-| [Assignment brief](assignment-brief.pdf) | The original task |
 
 ## Key terms
 
