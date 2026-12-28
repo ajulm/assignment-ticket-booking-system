@@ -76,7 +76,8 @@ Tests run against real Postgres with Go's race detector, including 100 buyers fo
 | Decision | Cost |
 | --- | --- |
 | Postgres decides every booking, one row per ticket | It carries all booking load |
-| Buyers choose quantities, the server picks tickets | No seat picking |
+| Buyers click the tickets they want | A clicked ticket can be taken before Reserve |
+| The UI allows one tier per booking | Buying two tiers takes two bookings |
 | Reserve and pay are separate | Unpaid tickets are off sale for up to a minute |
 | Ticket list cached in memory for one second, no Redis | The list can be a second old; reserving never uses it |
 | Refunds go through a transactional outbox | A worker to run |

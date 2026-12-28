@@ -18,7 +18,7 @@ Locks last for a few milliseconds. During the countdown and payment, the `held` 
 - Buyers do not wait for each other, and claims cannot deadlock on tickets.
 - Adding API servers does not weaken the protection.
 - A buyer can be told "sold out" just before another order rolls back. We may briefly undersell, but never oversell.
-- Buyers cannot choose a seat.
+- Buyers cannot choose a seat. *Changed by [ADR 0011](0011-choose-tickets-or-quantity.md).*
 - All buyers look at the same first rows. For very large events, a tier should be split into sections.
 
 ## Alternatives considered

@@ -6,7 +6,8 @@ The main ones, with the alternatives that were rejected, are explained in the [d
 | --- | --- | --- |
 | Postgres decides every booking | One source of truth for who owns a ticket | It carries all booking load |
 | One row per ticket, not a counter per tier | Matches "the same ticket"; buyers do not compete for one counter row | More rows |
-| Buyers choose quantities, the server picks tickets | Fits "1+ quantity per tier" and avoids conflicts over specific seats | No seat picking |
+| Buyers click the tickets they want | They see exactly what they get | A clicked ticket can be taken before Reserve, most often in a rush. The API also accepts just a quantity, which avoids this |
+| The UI allows one tier per booking | A simpler choice and total | Buying two tiers takes two bookings. The API still accepts several |
 | `SKIP LOCKED` instead of waiting for locks | Buyers do not queue behind each other | Near the end, a buyer may see "sold out" just before another order rolls back. It can briefly undersell, never oversell |
 | Reserve and pay are separate | Nobody is charged for tickets that are already gone, and the UI can show a countdown | Unpaid tickets are off sale for up to a minute |
 | Expired holds are detected when read | No job has to run on time to free tickets | Every availability check needs the expiry condition, so it is defined once |

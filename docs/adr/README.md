@@ -13,3 +13,4 @@ One page per main decision: the problem, the choice, its costs and what was reje
 | [0008](0008-in-memory-ticket-list-cache.md) | Ticket list cached in memory, without Redis |
 | [0009](0009-transactional-outbox-for-refunds.md) | Transactional outbox for refunds |
 | [0010](0010-one-home-region-per-event.md) | One home region per event (design only) |
+| [0011](0011-choose-tickets-or-quantity.md) | Choose tickets, or just a quantity |

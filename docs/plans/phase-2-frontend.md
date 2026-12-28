@@ -2,6 +2,8 @@
 
 **Status:** done.
 
+**Changed later:** buyers can click specific tickets, and a booking covers one tier. See [ADR 0011](../adr/0011-choose-tickets-or-quantity.md) and [Decisions](../Decisions.md).
+
 ## Goal
 
 A clean, simple UI for the whole booking flow, in React + TypeScript. The backend does not change.
