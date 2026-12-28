@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -31,6 +32,7 @@ func main() {
 	buyers := flag.Int("buyers", 50, "buyers at the same time")
 	bookings := flag.Int("bookings", 2000, "bookings in total")
 	flag.Parse()
+	slog.SetLogLoggerLevel(slog.LevelWarn) // no line per request
 	if err := run(*buyers, *bookings); err != nil {
 		log.Fatal(err)
 	}

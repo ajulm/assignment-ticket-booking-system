@@ -78,8 +78,10 @@ func lockOwn(tx *gorm.DB, userID, bookingID string) (Booking, error) {
 	return b, err
 }
 
+// setStatus gives a booking its final status.
 func setStatus(tx *gorm.DB, b *Booking, status string) error {
 	b.Status = status
+	b.settled = true
 	return tx.Model(&Booking{}).Where("id = ?", b.ID).Update("status", status).Error
 }
 

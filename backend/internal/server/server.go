@@ -31,7 +31,7 @@ func Routes(availability *ticket.Availability, bookings *booking.Service) http.H
 	mux.HandleFunc("GET /api/health", health)
 	ticket.RegisterRoutes(mux, availability)
 	booking.RegisterRoutes(mux, bookings)
-	return http.MaxBytesHandler(mux, maxBodyBytes)
+	return http.MaxBytesHandler(logRequests(mux), maxBodyBytes)
 }
 
 func health(w http.ResponseWriter, _ *http.Request) {

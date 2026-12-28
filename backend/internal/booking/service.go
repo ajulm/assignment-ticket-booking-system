@@ -55,12 +55,13 @@ func NewService(db *gorm.DB, charge ChargeFunc) *Service {
 // was used before, it returns that booking and created is false.
 func (s *Service) Reserve(ctx context.Context, userID, key string, items Items) (view View, created bool, err error) {
 	var bookingID string
+	var total int
 	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		now, err := databaseNow(tx)
 		if err != nil {
 			return err
 		}
-		total, err := price(tx, items)
+		total, err = price(tx, items)
 		if err != nil {
 			return err
 		}
@@ -82,6 +83,7 @@ func (s *Service) Reserve(ctx context.Context, userID, key string, items Items) 
 		for _, tierID := range slices.Sorted(maps.Keys(items)) {
 			err := ticket.Claim(tx, b.ID, tierID, items[tierID], b.ExpiresAt)
 			if errors.Is(err, ticket.ErrSoldOut) {
+				slog.Info("sold out", "tier", tierID)
 				// Rolls back the booking too, so the same key can be tried again.
 				return &web.Error{
 					Status: http.StatusConflict, Code: "sold_out",
@@ -96,6 +98,9 @@ func (s *Service) Reserve(ctx context.Context, userID, key string, items Items) 
 	})
 	if err != nil {
 		return View{}, false, err
+	}
+	if created {
+		slog.Info("booking reserved", "booking", bookingID, "items", items, "cents", total)
 	}
 	view, err = s.Get(ctx, userID, bookingID)
 	return view, created, err
@@ -147,7 +152,14 @@ func (s *Service) startPayment(ctx context.Context, userID, bookingID string) (b
 		return tx.Model(&Booking{}).Where("id = ?", b.ID).
 			Updates(map[string]any{"status": StatusPaying, "expires_at": expiresAt}).Error
 	})
-	return b, started, err
+	if err != nil {
+		return b, false, err
+	}
+	if started {
+		slog.Info("booking paying", "booking", b.ID)
+	}
+	logSettled(b)
+	return b, started, nil
 }
 
 type outcome int
@@ -179,8 +191,9 @@ func (s *Service) chargeAndFinalize(ctx context.Context, b Booking, accept bool)
 // finalize settles a booking once the payment has ended. The booking, its tickets
 // and a refund, if one is due, change in one transaction.
 func (s *Service) finalize(ctx context.Context, bookingID string, result outcome) error {
-	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		b, err := lock(tx, bookingID)
+	var b Booking
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) (err error) {
+		b, err = lock(tx, bookingID)
 		if err != nil {
 			return err
 		}
@@ -217,13 +230,19 @@ func (s *Service) finalize(ctx context.Context, bookingID string, result outcome
 		}
 		return setStatus(tx, &b, StatusDeclined)
 	})
+	if err != nil {
+		return err
+	}
+	logSettled(b)
+	return nil
 }
 
 // Cancel releases the tickets of a pending booking. A booking in any other status
 // stays as it is; the returned status tells the caller which it was.
 func (s *Service) Cancel(ctx context.Context, userID, bookingID string) (View, error) {
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		b, err := lockOwn(tx, userID, bookingID)
+	var b Booking
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) (err error) {
+		b, err = lockOwn(tx, userID, bookingID)
 		if err != nil || b.Status != StatusPending {
 			return err
 		}
@@ -246,6 +265,7 @@ func (s *Service) Cancel(ctx context.Context, userID, bookingID string) (View, e
 	if err != nil {
 		return View{}, err
 	}
+	logSettled(b)
 	return s.Get(ctx, userID, bookingID)
 }
 
@@ -315,8 +335,9 @@ func (s *Service) SweepStuckPayments(ctx context.Context) error {
 // giveUp expires a booking that is overdue. It checks again under the lock, since
 // the booking may have been settled since the caller looked.
 func (s *Service) giveUp(ctx context.Context, bookingID string) error {
-	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		b, err := lock(tx, bookingID)
+	var b Booking
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) (err error) {
+		b, err = lock(tx, bookingID)
 		if err != nil {
 			return err
 		}
@@ -330,6 +351,19 @@ func (s *Service) giveUp(ctx context.Context, bookingID string) error {
 		}
 		return expire(tx, &b, owned)
 	})
+	if err != nil {
+		return err
+	}
+	logSettled(b)
+	return nil
+}
+
+// logSettled logs the final status of a booking if it has just been set. Call it
+// after the transaction, so nothing is logged that was rolled back.
+func logSettled(b Booking) {
+	if b.settled {
+		slog.Info("booking "+b.Status, "booking", b.ID)
+	}
 }
 
 func isOverdue(b Booking, now time.Time) bool {

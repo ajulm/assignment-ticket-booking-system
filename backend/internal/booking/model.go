@@ -31,6 +31,8 @@ type Booking struct {
 	TotalCents     int
 	Status         string
 	ExpiresAt      time.Time
+
+	settled bool // set by setStatus; not a column
 }
 
 // View is a booking as the API returns it.
