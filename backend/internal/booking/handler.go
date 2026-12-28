@@ -30,13 +30,13 @@ func (h handler) reserve(w http.ResponseWriter, r *http.Request) {
 		web.WriteError(w, err)
 		return
 	}
-	items, err := parseReserve(r)
+	items, picks, err := parseReserve(r)
 	if err != nil {
 		web.WriteError(w, err)
 		return
 	}
 
-	view, created, err := h.service.Reserve(r.Context(), userID, key, items)
+	view, created, err := h.service.Reserve(r.Context(), userID, key, items, picks)
 	status := http.StatusOK
 	if created {
 		status = http.StatusCreated

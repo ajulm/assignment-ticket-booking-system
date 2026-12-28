@@ -15,6 +15,10 @@ const (
 // Items is the requested quantity per tier ID, e.g. {"vip": 2, "ga": 1}.
 type Items map[string]int
 
+// Picks are the IDs of the tickets the buyer chose per tier, in ascending order. The
+// server picks the rest of the quantity.
+type Picks map[string][]int
+
 func (items Items) count() int {
 	total := 0
 	for _, quantity := range items {
@@ -28,6 +32,7 @@ type Booking struct {
 	UserID         string
 	IdempotencyKey string
 	Items          Items `gorm:"serializer:json"`
+	Picks          Picks `gorm:"serializer:json"`
 	TotalCents     int
 	Status         string
 	ExpiresAt      time.Time

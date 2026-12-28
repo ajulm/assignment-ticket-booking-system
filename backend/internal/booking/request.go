@@ -4,8 +4,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -19,32 +21,49 @@ const (
 
 var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$`)
 
-// parseReserve reads a body like {"items": [{"tier": "vip", "quantity": 2}]}.
-func parseReserve(r *http.Request) (Items, error) {
+// parseReserve reads a body like
+// {"items": [{"tier": "vip", "quantity": 2, "ticketIds": [3]}]}.
+func parseReserve(r *http.Request) (Items, Picks, error) {
 	var body struct {
 		Items []struct {
-			Tier     string `json:"tier"`
-			Quantity int    `json:"quantity"`
+			Tier      string `json:"tier"`
+			Quantity  int    `json:"quantity"`
+			TicketIDs []int  `json:"ticketIds"`
 		} `json:"items"`
 	}
 	if err := decode(r, &body); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if len(body.Items) == 0 {
-		return nil, web.Invalid("items must be a non-empty array")
+		return nil, nil, web.Invalid("items must be a non-empty array")
 	}
 
-	items := Items{}
+	items, picks := Items{}, Picks{}
 	for _, item := range body.Items {
 		if _, ok := items[item.Tier]; ok {
-			return nil, web.Invalid("Tier is listed more than once: " + item.Tier)
+			return nil, nil, web.Invalid("Tier is listed more than once: " + item.Tier)
 		}
 		if item.Quantity < 1 || item.Quantity > maxPerTier {
-			return nil, web.Invalid(fmt.Sprintf("quantity must be from 1 to %d", maxPerTier))
+			return nil, nil, web.Invalid(fmt.Sprintf("quantity must be from 1 to %d", maxPerTier))
 		}
 		items[item.Tier] = item.Quantity
+
+		if len(item.TicketIDs) == 0 {
+			continue
+		}
+		if len(item.TicketIDs) > item.Quantity {
+			return nil, nil, web.Invalid("quantity must include all ticketIds")
+		}
+		slices.Sort(item.TicketIDs) // the order does not matter for the idempotency key
+		if len(slices.Compact(slices.Clone(item.TicketIDs))) < len(item.TicketIDs) {
+			return nil, nil, web.Invalid("ticketIds must be different")
+		}
+		if item.TicketIDs[0] < 1 || item.TicketIDs[len(item.TicketIDs)-1] > math.MaxInt32 {
+			return nil, nil, web.Invalid("Unknown ticket in tier " + item.Tier)
+		}
+		picks[item.Tier] = item.TicketIDs
 	}
-	return items, nil
+	return items, picks, nil
 }
 
 // parsePay reads a body like {"simulatePayment": "success"} and returns whether the

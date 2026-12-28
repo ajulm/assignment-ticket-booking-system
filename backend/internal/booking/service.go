@@ -8,6 +8,7 @@ import (
 	"math"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -53,7 +54,7 @@ func NewService(db *gorm.DB, charge ChargeFunc) *Service {
 
 // Reserve holds tickets for a new booking, all or nothing. If the idempotency key
 // was used before, it returns that booking and created is false.
-func (s *Service) Reserve(ctx context.Context, userID, key string, items Items) (view View, created bool, err error) {
+func (s *Service) Reserve(ctx context.Context, userID, key string, items Items, picks Picks) (view View, created bool, err error) {
 	var bookingID string
 	var total int
 	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -67,7 +68,7 @@ func (s *Service) Reserve(ctx context.Context, userID, key string, items Items) 
 		}
 
 		b := Booking{
-			UserID: userID, IdempotencyKey: key, Items: items, TotalCents: total,
+			UserID: userID, IdempotencyKey: key, Items: items, Picks: picks, TotalCents: total,
 			Status: StatusPending, ExpiresAt: now.Add(holdDuration),
 		}
 		created, err = insertOnce(tx, &b)
@@ -75,13 +76,13 @@ func (s *Service) Reserve(ctx context.Context, userID, key string, items Items) 
 			return err
 		}
 		if !created {
-			bookingID, err = findOriginal(tx, userID, key, items)
+			bookingID, err = findOriginal(tx, userID, key, items, picks)
 			return err
 		}
 		bookingID = b.ID
 
 		for _, tierID := range slices.Sorted(maps.Keys(items)) {
-			err := ticket.Claim(tx, b.ID, tierID, items[tierID], b.ExpiresAt)
+			err := ticket.Claim(tx, b.ID, tierID, items[tierID], picks[tierID], b.ExpiresAt)
 			if errors.Is(err, ticket.ErrSoldOut) {
 				slog.Info("sold out", "tier", tierID)
 				// Rolls back the booking too, so the same key can be tried again.
@@ -89,6 +90,17 @@ func (s *Service) Reserve(ctx context.Context, userID, key string, items Items) 
 					Status: http.StatusConflict, Code: "sold_out",
 					Message: "Not enough tickets left in tier " + tierID,
 				}
+			}
+			var taken *ticket.TakenError
+			if errors.As(err, &taken) {
+				slog.Info("tickets taken", "tier", tierID, "tickets", taken.Labels)
+				return &web.Error{
+					Status: http.StatusConflict, Code: "ticket_taken",
+					Message: "Just taken by someone else: " + strings.Join(taken.Labels, ", "),
+				}
+			}
+			if errors.Is(err, ticket.ErrUnknown) {
+				return web.Invalid("Unknown ticket in tier " + tierID)
 			}
 			if err != nil {
 				return err

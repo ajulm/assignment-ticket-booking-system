@@ -2,6 +2,8 @@ package ticket
 
 import (
 	"errors"
+	"slices"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -14,45 +16,77 @@ import (
 // ErrSoldOut means a tier has fewer free tickets than requested.
 var ErrSoldOut = errors.New("not enough tickets left")
 
+// ErrUnknown means a chosen ticket does not exist in the tier.
+var ErrUnknown = errors.New("unknown ticket")
+
+// TakenError means that tickets the buyer chose are not free.
+type TakenError struct{ Labels []string }
+
+func (e *TakenError) Error() string {
+	return "no longer available: " + strings.Join(e.Labels, ", ")
+}
+
 // isFree matches tickets that can be claimed. A hold that ran out counts as free
 // although its row still says "held": no job updates it at that moment, the next
 // claim does. It uses the database clock, so API servers cannot disagree.
 const isFree = "(status = 'available' OR (status = 'held' AND hold_expires_at < now()))"
 
-// Claim puts a hold on `quantity` free tickets of a tier for a booking, or returns
-// ErrSoldOut. The caller must then roll back, so nobody gets part of an order.
+// Claim puts a hold on `quantity` free tickets of a tier for a booking: the tickets
+// in `picks`, which the buyer chose, and any others to make up the number. If that is
+// not possible it returns an error. The caller must then roll back, so nobody gets
+// part of an order.
 //
 // NO DOUBLE-BOOKING: this is where concurrent buyers compete. The query is
 //
-//		SELECT * FROM tickets WHERE tier_id = ? AND <free>
-//		ORDER BY id LIMIT ? FOR UPDATE SKIP LOCKED
+//	SELECT * FROM tickets WHERE tier_id = ? AND <free>
+//	ORDER BY id LIMIT ? FOR UPDATE SKIP LOCKED
 //
-//	  - FOR UPDATE locks the chosen rows until the transaction ends, so no other
-//	    buyer can claim them in the meantime.
-//	  - SKIP LOCKED makes buyers pass over rows someone else is claiming and take the
-//	    next free ones. Nobody queues behind another buyer, and since claims never
-//	    wait for ticket locks, they cannot deadlock on them.
-//	  - If a row was changed and committed after our snapshot was taken, Postgres
-//	    checks the WHERE clause again on the new version once it has the lock (READ
-//	    COMMITTED, the default). A ticket that was just taken is not returned.
+// with "AND id IN (picks)" for the chosen tickets.
+//
+//   - FOR UPDATE locks the chosen rows until the transaction ends, so no other
+//     buyer can claim them in the meantime.
+//   - SKIP LOCKED makes buyers pass over rows someone else is claiming and take the
+//     next free ones. Nobody queues behind another buyer, and since claims never
+//     wait for ticket locks, they cannot deadlock on them.
+//   - If a row was changed and committed after our snapshot was taken, Postgres
+//     checks the WHERE clause again on the new version once it has the lock (READ
+//     COMMITTED, the default). A ticket that was just taken is not returned.
 //
 // Trade-off: skipped rows become free again if the other transaction rolls back.
 // Close to selling out, a buyer can be told "sold out" slightly too early. We may
-// briefly undersell, but never oversell.
-func Claim(tx *gorm.DB, bookingID, tierID string, quantity int, expiresAt time.Time) error {
-	var free []Ticket
-	err := tx.
-		Clauses(clause.Locking{Strength: "UPDATE", Options: "SKIP LOCKED"}).
-		Where("tier_id = ?", tierID).
-		Where(isFree).
-		Order("id").
-		Limit(quantity).
-		Find(&free).Error
-	if err != nil {
-		return err
+// briefly undersell, but never oversell. In the same way, a chosen ticket counts as
+// taken while someone else is claiming it.
+func Claim(tx *gorm.DB, bookingID, tierID string, quantity int, picks []int, expiresAt time.Time) error {
+	lockFree := func() *gorm.DB {
+		return tx.
+			Clauses(clause.Locking{Strength: "UPDATE", Options: "SKIP LOCKED"}).
+			Where("tier_id = ?", tierID).
+			Where(isFree).
+			Order("id")
 	}
-	if len(free) < quantity {
-		return ErrSoldOut
+
+	var free []Ticket
+	if len(picks) > 0 {
+		if err := lockFree().Where("id IN ?", picks).Find(&free).Error; err != nil {
+			return err
+		}
+		if len(free) < len(picks) {
+			return explainMissing(tx, tierID, picks, free)
+		}
+	}
+	if rest := quantity - len(picks); rest > 0 {
+		query := lockFree().Limit(rest)
+		if len(picks) > 0 {
+			query = query.Where("id NOT IN ?", picks)
+		}
+		var others []Ticket
+		if err := query.Find(&others).Error; err != nil {
+			return err
+		}
+		if len(others) < rest {
+			return ErrSoldOut
+		}
+		free = append(free, others...)
 	}
 
 	for i := range free {
@@ -68,6 +102,24 @@ func Claim(tx *gorm.DB, bookingID, tierID string, quantity int, expiresAt time.T
 	return update(tx, free, map[string]any{
 		"status": StatusHeld, "booking_id": bookingID, "hold_expires_at": expiresAt,
 	})
+}
+
+// explainMissing returns the error for chosen tickets that could not be locked.
+func explainMissing(tx *gorm.DB, tierID string, picks []int, locked []Ticket) error {
+	missing := slices.Clone(picks)
+	for _, t := range locked {
+		missing = slices.DeleteFunc(missing, func(id int) bool { return id == t.ID })
+	}
+	var labels []string
+	err := tx.Model(&Ticket{}).Where("tier_id = ? AND id IN ?", tierID, missing).
+		Order("id").Pluck("label", &labels).Error
+	if err != nil {
+		return err
+	}
+	if len(labels) < len(missing) {
+		return ErrUnknown
+	}
+	return &TakenError{labels}
 }
 
 // LockOwned locks and returns the tickets a booking still owns. That can be fewer

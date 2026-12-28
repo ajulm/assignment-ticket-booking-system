@@ -21,7 +21,7 @@ func TestBookingLogs(t *testing.T) {
 	t.Cleanup(func() { slog.SetDefault(previous) })
 
 	reserve := func(key string, quantity int) string {
-		view, _, _ := service.Reserve(ctx, "alice", key, booking.Items{"vip": quantity})
+		view, _, _ := service.Reserve(ctx, "alice", key, booking.Items{"vip": quantity}, booking.Picks{})
 		return view.ID
 	}
 	must := func(_ booking.View, err error) {

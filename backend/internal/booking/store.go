@@ -4,6 +4,7 @@ import (
 	"errors"
 	"maps"
 	"net/http"
+	"slices"
 	"time"
 
 	"gorm.io/gorm"
@@ -41,13 +42,13 @@ func insertOnce(tx *gorm.DB, b *Booking) (bool, error) {
 }
 
 // findOriginal returns the ID of the booking a key was first used for.
-func findOriginal(tx *gorm.DB, userID, key string, items Items) (string, error) {
+func findOriginal(tx *gorm.DB, userID, key string, items Items, picks Picks) (string, error) {
 	var original Booking
 	err := tx.Where("user_id = ? AND idempotency_key = ?", userID, key).Take(&original).Error
 	if err != nil {
 		return "", err
 	}
-	if !maps.Equal(original.Items, items) {
+	if !maps.Equal(original.Items, items) || !maps.EqualFunc(original.Picks, picks, slices.Equal) {
 		return "", &web.Error{
 			Status:  http.StatusUnprocessableEntity,
 			Code:    "idempotency_key_reused",
