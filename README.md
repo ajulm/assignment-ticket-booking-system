@@ -2,8 +2,8 @@
 
 A concert ticket booking app. Buyers reserve tickets, have one minute to pay, and can never be sold a ticket that someone else has.
 
-- **Backend:** Go and Postgres. Done.
-- **Frontend:** React + TypeScript. Not built yet.
+- **Backend:** Go and Postgres
+- **Frontend:** React + TypeScript
 
 Full brief: [docs/assignment-brief.pdf](docs/assignment-brief.pdf) · More detail: [docs/](docs/README.md)
 
@@ -11,13 +11,14 @@ Full brief: [docs/assignment-brief.pdf](docs/assignment-brief.pdf) · More detai
 
 ## Run
 
-Needs Docker. Ports 5432 and 3001 must be free.
+Needs Docker. Ports 3000, 3001 and 5432 must be free.
 
 ```sh
 cp backend/.env.example backend/.env
 docker compose -f infra/docker-compose.yml up -d --build --wait
-curl http://localhost:3001/api/tickets
 ```
+
+Then open <http://localhost:3000>. To compete with yourself for tickets, open a second **new** tab: every new tab is a new buyer. A duplicated tab stays the same buyer.
 
 This creates 20 VIP, 50 Front Row and 200 General Admission tickets. For local development, tests, settings and resetting the data, see [infra/README.md](infra/README.md).
 
@@ -31,6 +32,9 @@ This creates 20 VIP, 50 Front Row and 200 General Admission tickets. For local d
 | [backend/internal/outbox/](backend/internal/outbox/) | Refunds that survive a crash |
 | [backend/internal/database/migrations/](backend/internal/database/migrations/) | Tables, constraints and indexes |
 | [backend/test/](backend/test/) | API and race condition tests |
+| [frontend/src/useBooking.ts](frontend/src/useBooking.ts) | Booking flow in the browser, and recovery from lost connections |
+| [frontend/e2e/](frontend/e2e/) | Browser tests against the real API |
+| [infra/](infra/) | Docker and nginx configuration |
 
 ## API
 

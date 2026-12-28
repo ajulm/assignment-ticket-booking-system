@@ -1,6 +1,6 @@
 # System Design
 
-How the backend works today. The production design for global users, 99.99% availability and 50,000 concurrent users is in the [scaling page](Scaling.md).
+How the system works today. The production design for global users, 99.99% availability and 50,000 concurrent users is in the [scaling page](Scaling.md).
 
 See also: [ERD](ERD.md) · [API](API.md) · [ADRs](adr/README.md)
 
@@ -8,7 +8,8 @@ See also: [ERD](ERD.md) · [API](API.md) · [ADRs](adr/README.md)
 
 ```mermaid
 flowchart LR
-  Client[Browser or curl] -->|HTTP| API[api]
+  Browser -->|HTTP| Web[frontend: nginx]
+  Web -->|"/api"| API[api]
   API -->|bookings, ticket list once per second| DB[(Postgres 17)]
   Worker[worker] -->|refunds, stuck payments| DB
   API -.->|charge| Pay[Simulated payment]
@@ -153,3 +154,26 @@ A refund is requested when:
 | Payment succeeded after the booking was given up | stays `expired` |
 | The payment provider did not answer | `declined` |
 | The server died during payment | `expired` |
+
+## 8. Frontend
+
+One page without a router: the booking status decides what is shown. The browser only talks to nginx (Vite in development), which forwards `/api`, so UI and API share one origin and need no CORS.
+
+| File | Job |
+| --- | --- |
+| `api.ts` | Requests, and telling a refused request from an unknown result |
+| `useTickets.ts` | Refreshes the ticket list every 5 seconds while the tab is visible |
+| `useBooking.ts` | Reserve, pay, cancel, countdown and recovery |
+
+Each tab keeps a random user ID and its current order or booking in `sessionStorage`.
+
+**Recovery.** The order and its idempotency key are saved *before* the request is sent:
+
+| Situation | What the UI does |
+| --- | --- |
+| No answer to Reserve | Locks the quantities. **Try again** sends the same key, **Start over** drops the order |
+| Reload before the answer | Sends the same order again if it is less than 60 seconds old, otherwise drops it |
+| No answer to Pay or Cancel | Reads the booking and shows what happened |
+| Reload with a booking | Reads the booking and continues its countdown |
+
+A timeout or 5xx never counts as "not reserved", because the server may have saved the booking before it failed.
