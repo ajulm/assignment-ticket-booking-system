@@ -1,13 +1,18 @@
+export type Ticket = { id: number; label: string }
+
 export type Tier = {
   id: string
   name: string
   priceCents: number
   available: number
-  tickets: { id: number; label: string }[]
+  tickets: Ticket[]
 }
 
 /** Quantity per tier ID, e.g. { vip: 2, ga: 1 }. */
 export type Items = Record<string, number>
+
+/** The tickets a buyer has selected, all from one tier. */
+export type Choice = { tier: string; tickets: Ticket[] }
 
 export type Booking = {
   id: string
@@ -50,8 +55,9 @@ export async function getBooking(id: string): Promise<Booking> {
   return (await request(`/api/bookings/${id}`)).booking
 }
 
-export async function reserve(key: string, items: Items): Promise<Booking> {
-  const body = { items: Object.entries(items).map(([tier, quantity]) => ({ tier, quantity })) }
+export async function reserve(key: string, choice: Choice): Promise<Booking> {
+  const ticketIds = choice.tickets.map((ticket) => ticket.id)
+  const body = { items: [{ tier: choice.tier, quantity: ticketIds.length, ticketIds }] }
   return (await request('/api/bookings', { method: 'POST', body, headers: { 'Idempotency-Key': key } })).booking
 }
 

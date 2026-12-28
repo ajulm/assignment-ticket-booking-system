@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test'
 test('reservation expires', async ({ page }) => {
   test.setTimeout(90_000)
   await page.goto('/')
-  await page.getByRole('button', { name: 'Add one Front Row ticket' }).click()
+  await page.getByRole('button', { name: 'FR-001' }).click()
   await page.getByRole('button', { name: 'Reserve' }).click()
   await expect(page.getByRole('heading', { name: 'Tickets reserved' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Reservation expired' })).toBeVisible({ timeout: 70_000 })

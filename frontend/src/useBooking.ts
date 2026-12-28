@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import * as api from './api'
-import type { Booking, Items } from './api'
+import type { Booking, Choice } from './api'
 
 /** An order whose result is not known yet. */
-type Order = { key: string; items: Items; sentAt: number }
+type Order = { key: string; choice: Choice; sentAt: number }
 
 /** What survives a page reload. */
 type Saved = { order?: Order; bookingId?: string }
@@ -84,7 +84,7 @@ export function useBooking() {
   const sendOrder = useCallback((order: Order) => {
     // Saved before sending: if the answer gets lost, the same key finds the booking.
     save({ order })
-    return act('reserve', () => api.reserve(order.key, order.items), (error) => {
+    return act('reserve', () => api.reserve(order.key, order.choice), (error) => {
       if (error instanceof api.RefusedError) reset(error.message)
       else setNotice('We could not confirm your reservation. It may or may not have gone through.')
     })
@@ -164,9 +164,10 @@ export function useBooking() {
     loading: bookingId !== undefined && !booking,
     action,
     notice,
+    setNotice,
     secondsLeft,
-    reserve: (items: Items) =>
-      void sendOrder({ key: crypto.randomUUID(), items, sentAt: Date.now() }),
+    reserve: (choice: Choice) =>
+      void sendOrder({ key: crypto.randomUUID(), choice, sentAt: Date.now() }),
     retry: () => {
       if (order) void sendOrder(order)
     },

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { userId, type Items } from './api'
+import { userId, type Choice } from './api'
 import { BookingPanel } from './BookingPanel'
 import { formatCents } from './format'
 import { TierCard } from './TierCard'
@@ -9,11 +9,11 @@ import { useTickets } from './useTickets'
 export function App() {
   const { tiers, failed, refresh } = useTickets()
   const current = useBooking()
-  const { order, booking, loading, action, notice } = current
-  const [chosen, setChosen] = useState<Items>(order?.items ?? {})
+  const { order, booking, loading, action, notice, setNotice } = current
+  const [chosen, setChosen] = useState<Choice | undefined>(order?.choice)
 
   // While the result of an order is unknown, show exactly what was ordered.
-  const items = order?.items ?? chosen
+  const choice = order?.choice ?? chosen
   const status = booking?.status
 
   // The API caches the list for a second, so an immediate refresh could still show
@@ -23,14 +23,26 @@ export function App() {
     return () => clearTimeout(timer)
   }, [status, notice, refresh])
 
+  const choosing = !booking && !loading
+
+  // Someone else may take a chosen ticket at any time.
+  useEffect(() => {
+    if (!choosing || order || !chosen) return
+    const free = tiers?.find((tier) => tier.id === chosen.tier)?.tickets
+    const taken = chosen.tickets.filter((ticket) => !free?.some(({ id }) => id === ticket.id))
+    if (!free || taken.length === 0) return
+    setChosen({ ...chosen, tickets: chosen.tickets.filter((ticket) => !taken.includes(ticket)) })
+    setNotice(`Just taken by someone else: ${taken.map((ticket) => ticket.label).join(', ')}`)
+  }, [choosing, order, chosen, tiers, setNotice])
+
   const close = () => {
-    if (status === 'confirmed') setChosen({})
+    setChosen(undefined)
     current.close()
   }
 
-  const total = tiers?.reduce((sum, tier) => sum + tier.priceCents * (items[tier.id] ?? 0), 0) ?? 0
-  const enough = tiers?.every((tier) => (items[tier.id] ?? 0) <= tier.available)
-  const choosing = !booking && !loading
+  const tier = tiers?.find((tier) => tier.id === choice?.tier)
+  const quantity = choice?.tickets.length ?? 0
+  const total = tier ? tier.priceCents * quantity : 0
 
   return (
     <main>
@@ -46,18 +58,18 @@ export function App() {
       )}
       {!tiers && !failed && <p>Loading tickets…</p>}
 
+      {choosing && tiers && (
+        <p>Click the tickets you want. A booking covers one tier.</p>
+      )}
+
       <div className="tiers">
         {tiers?.map((tier) => (
           <TierCard
             key={tier.id}
             tier={tier}
-            quantity={items[tier.id] ?? 0}
+            choice={choice?.tier === tier.id ? choice : undefined}
             locked={order !== undefined}
-            onChange={
-              choosing
-                ? (quantity) => setChosen((previous) => ({ ...previous, [tier.id]: quantity }))
-                : undefined
-            }
+            onChange={choosing ? setChosen : undefined}
           />
         ))}
       </div>
@@ -81,6 +93,7 @@ export function App() {
       {choosing && tiers && (
         <div className="panel checkout">
           <p>
+            {tier && quantity > 0 && `${quantity} × ${tier.name} · `}
             Total <strong>{formatCents(total)}</strong>
           </p>
           {order && action !== 'reserve' ? (
@@ -96,10 +109,8 @@ export function App() {
             <button
               type="button"
               className="primary"
-              disabled={action === 'reserve' || total === 0 || !enough}
-              onClick={() =>
-                current.reserve(Object.fromEntries(Object.entries(items).filter(([, n]) => n > 0)))
-              }
+              disabled={action === 'reserve' || quantity === 0}
+              onClick={() => choice && current.reserve(choice)}
             >
               {action === 'reserve' ? 'Reserving…' : 'Reserve'}
             </button>
