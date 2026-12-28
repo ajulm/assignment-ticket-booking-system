@@ -1,6 +1,6 @@
 # Documentation
 
-Design documents for the ticket booking system. The [project README](../README.md) explains how to run it and summarises the required topics (double-booking, trade-offs, scale). These pages hold the detail.
+Design documents for the ticket booking system. The [project README](../README.md) explains how to run it and summarises the required topics (double-booking, trade-offs, scale). It also shows the ticket and booking state machines. These pages hold the detail.
 
 | Page | Contents |
 | --- | --- |

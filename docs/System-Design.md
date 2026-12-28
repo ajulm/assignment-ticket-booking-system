@@ -51,27 +51,7 @@ Rules:
 
 ## 3. Statuses
 
-**Ticket.** Changes go through a state machine ([ADR 0004](adr/0004-ticket-state-machine.md)).
-
-| From | Event | To | When |
-| --- | --- | --- | --- |
-| `available` | `hold` | `held` | A buyer reserves it |
-| `held` | `confirm` | `sold` | The payment succeeded |
-| `held` | `release` | `available` | Payment failed, the buyer cancelled, or the booking lost other tickets |
-| `held` | `expire` | `available` | The hold ran out |
-
-**Booking.** Every change happens under a lock on the booking row.
-
-```mermaid
-stateDiagram-v2
-  [*] --> pending: reserve
-  pending --> paying: pay
-  pending --> cancelled: cancel
-  pending --> expired: hold ran out
-  paying --> confirmed: paid
-  paying --> declined: declined or no answer
-  paying --> expired: tickets lost or server died
-```
+The states of tickets and bookings, with figures, are in the [project README](../README.md#state-machines).
 
 ## 4. Booking flow
 

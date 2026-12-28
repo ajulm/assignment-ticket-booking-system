@@ -1,16 +1,6 @@
 # Preventing double-booking
 
-Every physical ticket is one database row with one owner. Its status can only change in these ways:
-
-```mermaid
-stateDiagram-v2
-  [*] --> available
-  available --> held: hold
-  held --> sold: confirm
-  held --> available: release
-  held --> available: expire
-  sold --> [*]
-```
+Every physical ticket is one database row with one owner. Its status can only change as shown in the [ticket state machine](../README.md#ticket).
 
 The state machine rejects illegal changes, but it cannot stop a race: two buyers could both read `available` at the same moment. **Row locks decide who wins:**
 

@@ -7,7 +7,7 @@ A concert ticket booking app. Buyers reserve tickets, have one minute to pay, an
 
 Full brief: [docs/assignment-brief.pdf](docs/assignment-brief.pdf) · More detail: [docs/](docs/README.md)
 
-**Contents:** [Run](#run) · [API](#api) · [Preventing double-booking](#preventing-double-booking) · [Decisions and trade-offs](#decisions-and-trade-offs) · [Availability, scale and performance](#availability-scale-and-performance) · [Known limits](#known-limits)
+**Contents:** [Run](#run) · [API](#api) · [Preventing double-booking](#preventing-double-booking) · [State machines](#state-machines) · [Decisions and trade-offs](#decisions-and-trade-offs) · [Availability, scale and performance](#availability-scale-and-performance) · [Known limits](#known-limits)
 
 ## Run
 
@@ -70,6 +70,50 @@ Every physical ticket is one database row with one owner. Reserving locks the ch
 - **Crashes:** holds expire by themselves, and refunds are saved in the same transaction as the failed booking.
 
 Tests run against real Postgres with Go's race detector, including 100 buyers for 10 tickets. Every race and how it is handled: [docs/Concurrency.md](docs/Concurrency.md).
+
+## State machines
+
+### Ticket
+
+A finite state machine lists every status a ticket can have and every change that is allowed. Anything else, such as releasing a sold ticket, returns an error and rolls back the transaction.
+
+```mermaid
+stateDiagram-v2
+  [*] --> available
+  available --> held: hold
+  held --> sold: confirm
+  held --> available: release
+  held --> available: expire
+  sold --> [*]
+```
+
+| From | Event | To | When |
+| --- | --- | --- | --- |
+| `available` | `hold` | `held` | A buyer reserves it |
+| `held` | `confirm` | `sold` | The payment succeeded |
+| `held` | `release` | `available` | Payment failed, the buyer cancelled, or the booking lost other tickets |
+| `held` | `expire` | `available` | The hold ran out |
+
+The rules are one table in [ticket/fsm.go](backend/internal/ticket/fsm.go), using the `looplab/fsm` library. A test covers all 12 combinations of status and event.
+
+The state machine alone does **not** prevent double-booking: two buyers could both read `available` at the same moment. So the ticket row is always locked first, and only then is the change checked and saved.
+
+### Booking
+
+A booking follows the buyer's order from reservation to payment. Its status is a plain column that only changes under a lock on the booking row, so when Pay and Cancel arrive together, exactly one wins.
+
+```mermaid
+stateDiagram-v2
+  [*] --> pending: reserve
+  pending --> paying: pay
+  pending --> cancelled: cancel
+  pending --> expired: hold ran out
+  paying --> confirmed: paid
+  paying --> declined: declined or no answer
+  paying --> expired: tickets lost or server died
+```
+
+Why it is built this way: [ADR 0004](docs/adr/0004-ticket-state-machine.md).
 
 ## Decisions and trade-offs
 
