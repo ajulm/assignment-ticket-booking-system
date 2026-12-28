@@ -95,7 +95,7 @@ The idempotency key, the items and the time are saved in `sessionStorage` **befo
 
 ### Ticket list
 
-- Refreshed every 5 seconds, as assumed in [Scaling](../Scaling.md). Paused while the tab is hidden.
+- Refreshed every 5 seconds, as assumed in [the scaling section](../../README.md#availability-scale-and-performance). Paused while the tab is hidden.
 - If fewer tickets remain than the buyer chose, show a warning and disable Reserve. Never change the quantity silently.
 
 ### Accessibility

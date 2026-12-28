@@ -1,13 +1,11 @@
 # Documentation
 
-Design documents for the ticket booking system. The [project README](../README.md) explains how to run it and summarises the required topics (double-booking, trade-offs, scale). It also shows the ticket and booking state machines. These pages hold the detail.
+Design documents for the ticket booking system. The [project README](../README.md) explains how to run it and covers the required topics (double-booking, trade-offs, availability, scale and performance). It also shows the ticket and booking state machines. These pages hold the detail.
 
 | Page | Contents |
 | --- | --- |
 | [System Design](System-Design.md) | Services, code structure, booking flow, cache, outbox |
-| [Concurrency](Concurrency.md) | How double-booking is prevented, race by race |
 | [Decisions](Decisions.md) | All decisions and their costs, known limits |
-| [Scaling](Scaling.md) | Global users, 99.99% availability, 50,000 concurrent users, p95 |
 | [ERD](ERD.md) | Tables, constraints and indexes |
 | [API](API.md) | Endpoints, status codes, rules for the frontend countdown |
 | [ADRs](adr/README.md) | Why each main decision was made, and what was rejected |
