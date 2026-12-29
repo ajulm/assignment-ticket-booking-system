@@ -77,6 +77,8 @@ FOR UPDATE SKIP LOCKED
 
 Tickets the buyer clicked are locked by the same query with `AND id IN (...)`. If one of them is missing from the result, someone else has it or is just claiming it, and the whole order is refused.
 
+Postgres also stores who got each ticket. The ticket row points to a booking, and the booking names the buyer: `tickets.booking_id` → `bookings.user_id`. A sold ticket keeps its booking for good; a released one is cleared. The cached ticket list holds no ownership data, so losing it loses nothing.
+
 A booking uses three short transactions. None is open while the buyer thinks or pays:
 
 1. **Reserve:** save the booking and hold its tickets for 60 seconds.
@@ -207,6 +209,42 @@ This is a sanity check, not a production load test: it has no network latency an
 - API servers run next to the database, so only the buyer's own request crosses the world. That alone can take 200 to 300 ms, which leaves about 200 ms for the server.
 - The index for free tickets leaves out sold ones, so claiming stays fast as an event sells out (**built**).
 - **Payment becomes asynchronous.** A real provider can use up the 500 ms by itself. The API would return 202 at once and a worker would charge the buyer. The `paying` status and the 202 response already exist.
+
+### When to add more infrastructure
+
+Each tool is added when its problem appears, not before:
+
+| Tool | Problem it solves | Here |
+| --- | --- | --- |
+| Docker | The app must run the same everywhere | Used from the start (**built**) |
+| Redis | The database keeps answering the same question | Not needed yet. Each API server caches the ticket list for a second (**built**). Add it if that query becomes expensive or there are very many servers. It would only serve the list; Postgres still decides who gets a ticket |
+| Kafka | One action has to reach many services | Not needed yet. Refunds are the only event, and the outbox delivers them (**built**). Add it when separate services, such as email or analytics, need booking events. The outbox would then feed Kafka |
+| Kubernetes | One machine is not enough | Not needed yet. Docker Compose runs everything on one machine. Production needs several, but a managed container service may be enough. Add Kubernetes when there are many services to run |
+
+**Background work alone does not need Kafka.** What matters is how many services must react to the same event:
+
+| Need | Tool |
+| --- | --- |
+| One task, done later by one worker | Outbox and worker (**built**, for refunds) |
+| One event, many independent services | Kafka, fed by the outbox |
+
+With Kafka, a confirmed booking could look like this:
+
+```mermaid
+flowchart LR
+  API[api] -->|booking and event, one transaction| DB[(Postgres + outbox)]
+  DB --> Worker[worker]
+  Worker --> Kafka
+  Kafka --> Email[email: send tickets]
+  Kafka --> Analytics[analytics: count sales]
+  Kafka --> Fraud[fraud: check buyer]
+```
+
+Each service reads at its own pace, so if email is down, the others continue and email catches up later. A new service can subscribe without changing the booking code. The outbox stays because a crash between saving a booking and sending its event would otherwise lose the event. The worker retries, so an event can arrive twice and every service must handle duplicates.
+
+Reserving a ticket never moves to the background: the buyer needs a yes or no at once.
+
+More API servers do not make Postgres faster. It handles every booking, so the waiting room, PgBouncer and partitioning above matter more than any of these tools.
 
 ## Known limits
 
